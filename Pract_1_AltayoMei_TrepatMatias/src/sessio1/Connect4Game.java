@@ -6,6 +6,7 @@ import java.awt.Toolkit;
 import jconsole.JConsole;
 
 public class Connect4Game {
+	private static int[] columnsChip = new int[7];
 
 	public static void main(String[] args) {
 
@@ -27,14 +28,15 @@ public class Connect4Game {
 		
 		//Additional vars
 		//TODO: Add variables here if you need them
+		int startCounter = 0; // Only verify the win condition after the 7th move
 		
 		board = new char[6][7]; // Create the board
-		
+
+		// Start the array that control the number of chips in each column
+		fillColumnsChipStart();
 		
 		char currentPlayer; // The char of the player who make the next move
-		
 		int gameOption; // 1 or 2, depending if the player want to start a new game or exit
-		
 		
 		// Console positioning, AVOID CHANGING
 		gameConsole.setLocation(halfWidthGame, 10);
@@ -44,19 +46,9 @@ public class Connect4Game {
 
 		//TODO: Show main menu
 		gameOption = showMenuAndSelectOption(userInput);
-
 		
 		//TODO: Variables initialised with dummy values, feel free to change them if need it
-		
-		
-		
-		if (gameOption == 1) {
-			exit = false;
-		}
-		
-		else {
-			exit = true;
-		}
+		exit = (gameOption != 1); // If the user doesn't want to start a new game, exit the program
 		
 		while (!exit) {
 
@@ -64,20 +56,22 @@ public class Connect4Game {
 			
 			//TODO: Create the game and prepare board
 			//board = createBoardWithTie();
-			initializeBoard(board); 
-
+			initializeBoard(board);
 			
 			//TODO: Show current board 
 			showBoard(gameConsole, board);
 			
-			
 			gameEnded = false; // To enter to the loop
 			currentPlayer = 'X'; // Set the initial player
+
+			// Restart the array that control the number of chips in each column
+			fillColumnsChipStart();
 			
 			while (!gameEnded) {
 				
 				//TODO: Interact with user and make move
 				col = getAndValidateColumn(userInput, board[0].length);
+				startCounter += 1; // Count the number of moves made
 				
 				// While the current player cannot make a move
 				while( !move(board, col, currentPlayer) ) {
@@ -90,33 +84,26 @@ public class Connect4Game {
 					
 				}
 				
-				
 				// When the player makes a move, show the board
-				
 				showBoard(gameConsole, board);
 				
-				
 				// If there is an end condition, stop the loop
-				if( isBoardFull(board) || hasPlayerWon(board, currentPlayer) ) {
-					
+				// Only check the win condition after the 7th move
+				if (startCounter >= 7 &&
+						(isBoardFull(board) || check(board, currentPlayer, columnsChip[col] + 1, col))) {
+
 					gameEnded = true;
-					
 				}
-				
 				// If there isn't an end condition, continue the game, changing the current player
 				else {
-					
+
 					if (currentPlayer == 'X') {
 						currentPlayer = 'O';
-					}
-					else {
+					} else {
 						currentPlayer = 'X';
 					}
-				
+
 				}
-					
-				
-				
 			}
 			
 			//TODO: Whatever needs to be done when a game has finished
@@ -125,15 +112,9 @@ public class Connect4Game {
 			
 			//TODO: Do not forget that the user should be able to play a new game when another game has ended
 			gameOption = showMenuAndSelectOption(userInput);
-			
-			
-			if (gameOption == 1) {
-				exit = false;
-			}
-			
-			else {
-				exit = true;
-			}
+
+
+			exit = (gameOption != 1);
 			
 		}
 		userInput.setCursorPosition(0, userInput.getRows()-1);
@@ -195,55 +176,57 @@ public class Connect4Game {
 		
 		return col;
 	}
-	
-	
-	
+
 	/**
-	 * Col must be valid and player too. Returns true if move can be performed, false otherwise.
-	 * @param board
-	 * @param col
-	 * @param player
-	 * @return
+	 * Initializes the array that control the number of chips in each column at the start of the game
 	 */
-	
-	private static boolean move(char[][] board, int col, char currentPlayer) {
-		
-		
-		// Start from the bottom
-		for ( int i = board.length - 1; i >= 0; i-- ) {
-			
-			// Detect one void row in the column
-			if (board[i][col] == ' ') {
-				
-				board[i][col] = currentPlayer;
-				return true; // The column isn't filled --> The player can make a move
-			}
-			
+	private static void fillColumnsChipStart() {
+		for (int i = 0; i < columnsChip.length; i++) {
+			columnsChip [i] = 5; // Each column can have 6 chips, so the first available row is the row 5
 		}
-		// Don't detect any void position --> Column filled --> the player can't make a move
-		return false;
 	}
 	
 	
 	/**
-	 * Checks if the given board is full. Should return true if it's full, false otherwise 
+	 * Makes a move for the given player in the given column. Returns true if the move was successful, false otherwise
+	 * Every time a player makes a move, the array columnsChip must be updated accordingly.
+	 * Each position of the array represents a column of the board and
+	 * the value in that position represents the next available row in that column.
+	 * @param board The game board
+	 * @param col The column where the player wants to make the move
+	 * @param currentPlayer The player who wants to make the move
+	 * @return true if the move was successful, false otherwise
+	 */
+	
+	private static boolean move(char[][] board, int col, char currentPlayer) {
+
+		if (columnsChip [col] >= 0) {
+			board [ columnsChip [col] ] [col] = currentPlayer;
+			columnsChip [col] -= 1;
+			return true; // The column isn't filled --> The player can make a move
+		} else {
+			return false; // The column is filled --> The player can't make a move
+		}
+
+	}
+	
+	
+	/**
+	 * Checks if the given board is full.
 	 * @param board
-	 * @return
+	 * @return true if it's full, false otherwise
 	 */
 	private static boolean isBoardFull(char[][] board) {
 		//TODO: Complete
-		
-		for (int i = 0; i < board.length; i++) {
-			
-			for (int j = 0; j < board[i].length; j++) {
-				
-				if (board [i][j] == ' ') {
-					
-					return false; // There is at least one void space in the board
-				}
+
+		int i = 0;
+		while (i < columnsChip.length) {
+			if (columnsChip[i] >= 0) {
+				return false; // There is at least one column that isn't filled
 			}
+			i++;
 		}
-		
+
 		return true; // The board is fill (there isn't any void space in the board)
 	}
 	
@@ -265,13 +248,11 @@ public class Connect4Game {
 		
 		return false;
 	}
-		
-	
 
 	/**
 	 * Shows main menu and returns option selected by user
 	 * 
-	 * @param console
+	 * @param userInput Console to interact with user
 	 * @return
 	 */
 	private static int showMenuAndSelectOption(JConsole userInput) {
@@ -338,7 +319,7 @@ public class Connect4Game {
 		//TODO: Complete
 		
 		// The player make a connect4
-		if( hasPlayerWon(board, player) ) { 
+		if( hasPlayerWon (board, player) ) {
 			console.print("Player " + player + " wins the game");
 			
 		// board filled	
@@ -346,27 +327,88 @@ public class Connect4Game {
 			console.print("No one wins! =(");
 		}
 	}
-		
-	
-	// ***********
-	// Additional functions to check the possibilities of a plater winning in a row, column, or diagonal
-	// ***********
-	
+
+	/**
+	 * Checks if the player has connected 4 in a row, column or diagonal after placing a chip at (row, col)
+	 * @param board Board state
+	 * @param player Player character
+	 * @param row
+	 * @param col
+	 * @return true if the player has won, false otherwise
+	 */
+	public static boolean check(char[][] board, char player, int row, int col) {
+		return count(board, player, row, col, 0, 1)   // Horizontal
+				|| count(board, player, row, col, 1, 0)   // Vertical
+				|| count(board, player, row, col, 1, 1)   // Diagonal Down
+				|| count(board, player, row, col, 1, -1); // Diagonal Up
+	}
+
+	/**
+	 * Counts consecutive pieces in a given direction of the player's pieces.
+	 * @param board
+	 * @param player
+	 * @param row
+	 * @param col
+	 * @param deltaRow Row increment
+	 * @param deltaCol Column increment
+	 * @return
+	 */
+	private static boolean count(char[][] board, char player, int row, int col, int deltaRow, int deltaCol) {
+		int count = 1; // Count the current position
+
+		// Check in the positive direction
+		count += countDirection(board, player, row, col, deltaRow, deltaCol);
+
+		// Check in the negative direction
+		count += countDirection(board, player, row, col, -deltaRow, -deltaCol);
+
+		return count >= 4;
+	}
+
+	/**
+	 * Counts consecutive pieces in a specific direction.
+	 * When a different piece or the board limit is reached, it stops counting.
+	 * @param board
+	 * @param player
+	 * @param row
+	 * @param col
+	 * @param deltaRow Row increment
+	 * @param deltaCol Column increment
+	 * @return Number of consecutive pieces in the specified direction
+	 */
+	private static int countDirection(char[][] board, char player, int row, int col, int deltaRow, int deltaCol) {
+		int count = 0;
+		int currentRow = row + deltaRow;
+		int currentCol = col + deltaCol;
+
+		while (isValidPosition(board, currentRow, currentCol) && board[currentRow][currentCol] == player) {
+			count++;
+			currentRow += deltaRow;
+			currentCol += deltaCol;
+		}
+
+		return count;
+	}
+
+	private static boolean isValidPosition(char[][] board, int row, int col) {
+		return row >= 0 && row < board.length && col >= 0 && col < board[0].length;
+	}
+
+
+
+	/**	 Additional functions to check the possibilities of a plater winning in a row, column, or diagonal
+	 * @param board
+	 * @param player
+	 * @return
+	 */
 	private static boolean checkRow (char[][] board, char player) {
-		for (int i = 0; i < board.length; i++) { // Comprovar filas
-			int count = 0;
-			for (int j = 0; j < board[i].length; j++) {
-				// El tablero tiene char del jugador que sean las mismas
-				if (board[i][j] == player) { 
-					count ++;
-					
-					if(count == 4) {
-						return true;
-					} 
-					
-				} else {
-					// Si no hay 4 seguidos el contador vuelve a 0
-					count = 0; 
+		for (int i = 0; i < board.length; i++) {
+			for (int j = 0; j < board[i].length-3; j++) { // Comprovar filas
+				if (board[i][j] == player &&
+					board[i][j+1] == player &&
+					board[i][j+2] == player &&
+					board[i][j+3] == player) {
+					return true;
 				}
 			}
 		}
@@ -376,124 +418,46 @@ public class Connect4Game {
 	
 	private static boolean checkCol (char[][] board, char player) {
 		for (int j = 0; j < board[0].length; j++) { // Comprovar columnas
-			int count = 0;
-			for (int i = 0; i < board.length; i++) {
-				// El tablero tiene char del jugador que sean las mismas
-				if (board[i][j] == player) { 
-					count ++;
-					
-					if(count == 4) {
-						return true;
-					} 
-					
-				}  else {
-					// Si no hay 4 seguidos el contador vuelve a 0
-					count = 0; 
+			for (int i = 0; i < board.length-3; i++) {
+				if (board[i][j] == player &&
+					board[i+1][j] == player &&
+					board[i+2][j] == player &&
+					board[i+3][j] == player) {
+					return true;
 				}
 			}
 		}
 		return false;
 	}
-	
-	private static boolean checkDiagonal (char[][] board, char player) {
-		int count = 0;
 
-		// Check every row of column 0 its diagonals, except the last 3 rows (because it's impossible to have a connect4) 
-		for (int i = 0; i < board.length - 4 ; i++) { 
-			
-			count = 0; // Restart the count when checking a new row / column
-			
-			// Check every diagonal from column 0 and a row until the row it's out of bounds
-			for (int row = i, col = 0; row < board.length; row++, col++) {
-				
-				// If it is detected the player in the specific position, add one to the counter
-				if (board [row][col] == player) {
-					count++;
-					
-					// If the counter arrives to 4, end the function returning true 
-					if (count == 4) {
-						return true;
-					}
-					
-				// If it isn't detected the player in the specific position, reset the counter
-				} else {
-					count = 0;
-				}
-			}
-		}		
-		
-		// Check every column of the row 0 its diagonals, except the last 3 columns (because it's impossible to have a connect4) 
-		for (int j = 1; j < board[0].length - 3; j++) { 
-			
-			count = 0; // Restart the count when checking a new row / column
-			
-			// Check every diagonal from row 0 and a column (starting in the second one) until the column it's out of bounds
-			for (int row = 0, col = j; col < board[0].length; row++, col++) {
-				
-				// If it is detected the player in the specific position, add one to the counter
-				if (board [row][col] == player) {
-					count++;
-					
-					// If the counter arrives to 4, end the function returning true 
-					if (count == 4) {
-						return true;
-					}
-					
-				// If it isn't detected the player in the specific position, reset the counter
-				} else {
-					count = 0;
+	private static boolean checkDiagonal(char[][] board, char player) {
+
+		// Diagonal DOWN (arriba izquierda hacia abajo derecha)
+		for (int row = 0; row <= 6 - 4; row++) {
+			for (int col = 0; col <= 7 - 4; col++) {
+				// Check for diagonal down
+				if (board[row][col] == player &&
+						board[row + 1][col + 1] == player &&
+						board[row + 2][col + 2] == player &&
+						board[row + 3][col + 3] == player) {
+					return true;
 				}
 			}
 		}
-		
-		// Check every column of the row 0 its opposite diagonals, except the first 3 columns (because it's impossible to have a connect4) 
-		for (int j = board[0].length - 1; j > 2 ; j--) { 
-			
-			count = 0; // Restart the count when checking a new row / column
-			
-			// Check every diagonal from row 0 and a column (starting in the last one) until the row or the column it's out of bounds
-			for (int row = 0, col = j; row < board.length && col > 0; row++, col--) {
-				
-				// If it is detected the player in the specific position, add one to the counter
-				if (board [row][col] == player) {
-					count++;
-					
-					// If the counter arrives to 4, end the function returning true 
-					if (count == 4) {
-						return true;
-					}
-					
-				// If it isn't detected the player in the specific position, reset the counter
-				} else {
-					count = 0;
+
+		// Diagonal UP (abajo izquierda hacia arriba derecha)
+		for (int row = 3; row < 6; row++) {
+			for (int col = 0; col <= 7 - 4; col++) {
+				// Check for diagonal up
+				if (board[row][col] == player &&
+						board[row - 1][col + 1] == player &&
+						board[row - 2][col + 2] == player &&
+						board[row - 3][col + 3] == player) {
+					return true;
 				}
 			}
-		}		
-		
-		// Check every row of the last column its opposite diagonals, except the last 3 row (because it's impossible to have a connect4) 
-		for (int i = 0; i < board.length - 4 ; i++) { 
-			
-			count = 0; // Restart the count when checking a new row / column
-			
-			// Check every diagonal from the last column and a row (starting in the second one) until the row or the column it's out of bounds
-			for (int row = 1, col = board[0].length - 1; row < board.length && col > 0; row++, col--) {
-				
-				// If it is detected the player in the specific position, add one to the counter
-				if (board [row][col] == player) {
-					count++;
-					
-					// If the counter arrives to 4, end the function returning true 
-					if (count == 4) {
-						return true;
-					}
-					
-				// If it isn't detected the player in the specific position, reset the counter
-				} else {
-					count = 0;
-				}
-			}
-		}		
-		
+		}
+
 		return false;
 	}
 	
